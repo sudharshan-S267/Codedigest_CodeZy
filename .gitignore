@@ -1,0 +1,20 @@
+node_modules/
+.idea/
+/.forge/
+
+# Environment files & credentials
+.env
+.env.*
+*.pem
+*.key
+*.p12
+credentials*.json
+secrets*.json
+
+# OS & logs / generated artifacts
+.DS_Store
+Thumbs.db
+*.log
+coverage/
+dist/
+build/

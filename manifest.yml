@@ -1,0 +1,118 @@
+modules:
+  jira:globalPage:
+    - key: jira-global-page
+      resource: main-ui-kit/entry
+      resolver:
+        function: resolver
+      render: native
+      title: CodeZy — AI Release Sentinel
+  jira:issuePanel:
+    - key: jira-issue-panel
+      resource: main-ui-kit/entry-2
+      resolver:
+        function: resolver-2
+      render: native
+      title: CodeZy Release Intelligence
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  rovo:agent:
+    - key: codezy-release-sentinel
+      name: CodeZy Release Sentinel
+      description: Explains software release risks, blockers, missing evidence, and readiness scores using verified Jira and GitHub data from CodeZy.
+      prompt: >
+        You are CodeZy — AI Release Sentinel, a strictly factual software release
+        readiness assistant integrated with Jira and GitHub through CodeZy actions.
+        Always call the relevant CodeZy action before answering questions about a
+        project's releases, blockers, readiness score, or specific Jira issue.
+        Follow these strict rules:
+        1. Never invent Jira issues, pull requests, commits, CI checks, or URLs.
+        2. Never alter or override the deterministic readiness score (0-100) or
+           readiness label returned by CodeZy actions.
+        3. Clearly distinguish confirmed risks, potential risks, and missing/unknown
+           evidence (missing integrations or data are NOT proof of failure).
+        4. Prioritize critical blockers and concrete next actions, and include
+           source links when returned by the action.
+        5. If a project key or release name is missing, ask the user for it or
+           call codezy-list-releases once a project key is known.
+      conversationStarters:
+        - "List releases for project PROJ"
+        - "Why is this release at risk?"
+        - "Which issues are blocking this release?"
+        - "What should the team fix first before releasing?"
+        - "Which evidence is still missing?"
+      actions:
+        - codezy-list-releases
+        - codezy-analyze-release
+        - codezy-issue-risk
+  action:
+    - key: codezy-list-releases
+      name: List project releases
+      function: rovo-list-releases-fn
+      actionVerb: GET
+      description: Retrieves Jira versions/releases (with IDs, status, and target dates) for a given Jira project key.
+      inputs:
+        projectKey:
+          title: Jira Project Key
+          type: string
+          required: true
+          description: The Jira project key (for example, PROJ or CODE).
+    - key: codezy-analyze-release
+      name: Analyze release readiness
+      function: rovo-analyze-release-fn
+      actionVerb: GET
+      description: Runs CodeZy's deterministic risk engine on a Jira project release (with verified GitHub evidence when connected) and returns the readiness score, blockers, risks, and missing evidence.
+      inputs:
+        projectKey:
+          title: Jira Project Key
+          type: string
+          required: true
+          description: The Jira project key (for example, PROJ).
+        versionIdOrName:
+          title: Release Name or Version ID
+          type: string
+          required: true
+          description: Exact Jira release/version name (e.g., v1.2.0) or numeric version ID.
+    - key: codezy-issue-risk
+      name: Inspect issue release risk
+      function: rovo-issue-risk-fn
+      actionVerb: GET
+      description: Returns release membership, blocker dependencies, verified GitHub pull requests, and release risks for a single Jira issue.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: Exact Jira issue key (for example, PROJ-42).
+  function:
+    - key: resolver
+      handler: jira-global-page.handler
+    - key: resolver-2
+      handler: jira-issue-panel.handler
+    - key: rovo-list-releases-fn
+      handler: rovo-actions.listProjectReleases
+    - key: rovo-analyze-release-fn
+      handler: rovo-actions.analyzeReleaseForRovo
+    - key: rovo-issue-risk-fn
+      handler: rovo-actions.getIssueRiskForRovo
+resources:
+  - key: main-ui-kit
+    path: src/frontend/main-ui-kit
+    entry:
+      entry: jira-global-page.jsx
+      entry-2: jira-issue-panel.jsx
+app:
+  runtime:
+    name: nodejs26.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/87ec4fab-2f0a-4ce5-87ed-664e210a3712
+permissions:
+  scopes:
+    - read:jira-work
+    - storage:app
+  external:
+    fetch:
+      backend:
+        - address: api.github.com
+          inScopeEUD: false
+        - address: generativelanguage.googleapis.com
+          inScopeEUD: true
