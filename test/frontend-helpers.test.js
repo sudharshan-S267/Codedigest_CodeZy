@@ -22,6 +22,7 @@ import {
   getReadinessBannerAppearance,
   getReviewLabel,
   partitionPullRequestsForDisplay,
+  resolveIssueUrlByKey,
   summarizeGithubReliability,
 } from '../src/frontend/services/display-helpers.js';
 import { EVIDENCE_STATUS, GITHUB_STATUS, READINESS_LABELS } from '../src/core/constants.js';
@@ -92,6 +93,22 @@ describe('evidence gaps, reliability, exemptions, and PR partitioning', () => {
       analysis
     );
     assert.deepEqual(signoffGap.relatedIssueKeys, ['CODE-99']);
+  });
+
+  it('resolves related issue URLs from existing issues and falls back to null when missing or unknown', () => {
+    const issues = [
+      { key: 'CODE-12', url: 'https://demo.atlassian.net/browse/CODE-12' },
+      { key: 'CODE-13', url: null },
+      { key: 'CODE-14', url: '   ' },
+    ];
+
+    assert.equal(
+      resolveIssueUrlByKey('CODE-12', issues),
+      'https://demo.atlassian.net/browse/CODE-12'
+    );
+    assert.equal(resolveIssueUrlByKey('CODE-13', issues), null);
+    assert.equal(resolveIssueUrlByKey('CODE-14', issues), null);
+    assert.equal(resolveIssueUrlByKey('CODE-999', issues), null);
   });
 
   it('summarizes GitHub reliability strictly from devActivity and evidenceGaps', () => {
