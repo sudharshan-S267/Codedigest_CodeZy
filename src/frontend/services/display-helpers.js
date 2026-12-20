@@ -300,6 +300,25 @@ function collectRelatedIssueKeysForGap(gapCode, meta, analysis) {
 }
 
 /**
+ * Resolve an issue key to its already-normalized Jira URL from the dashboard's
+ * existing `issues` array. Never constructs or guesses URLs when absent.
+ */
+export function resolveIssueUrlByKey(issueKey, issues = []) {
+  if (!issueKey || typeof issueKey !== 'string' || !Array.isArray(issues)) {
+    return null;
+  }
+  const target = issueKey.trim().toUpperCase();
+  if (!target) return null;
+
+  for (const issue of issues) {
+    if (String(issue?.key || '').trim().toUpperCase() === target) {
+      return typeof issue.url === 'string' && issue.url.trim() ? issue.url.trim() : null;
+    }
+  }
+  return null;
+}
+
+/**
  * Enrich backend `evidenceGaps` with display-only category, state badge, and
  * matching Jira issue keys already present on backend `unknowns`.
  */

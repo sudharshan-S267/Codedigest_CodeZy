@@ -96,6 +96,7 @@ import {
   getSeverityAppearance,
   getStatusAppearance,
   partitionPullRequestsForDisplay,
+  resolveIssueUrlByKey,
   summarizeGithubReliability,
 } from '../services/display-helpers.js';
 
@@ -931,18 +932,27 @@ const App = () => {
           {
             key: 'issues',
             content: gap.relatedIssueKeys.length > 0 ? (
-              <TagGroup>
-                {gap.relatedIssueKeys.slice(0, 8).map((key) => (
-                  <Tag key={`${gap.code}-${key}`} text={key} color="greyLight" />
-                ))}
-              </TagGroup>
+              <Inline space="space.075" alignBlock="center" shouldWrap>
+                {gap.relatedIssueKeys.slice(0, 8).map((key) => {
+                  const issueUrl = resolveIssueUrlByKey(key, issues);
+                  return issueUrl ? (
+                    <Text key={`${gap.code}-${key}`} weight="bold">
+                      <Link href={issueUrl} openNewTab>
+                        {key}
+                      </Link>
+                    </Text>
+                  ) : (
+                    <Text key={`${gap.code}-${key}`}>{key}</Text>
+                  );
+                })}
+              </Inline>
             ) : (
               <Text>Release-level</Text>
             ),
           },
         ],
       })),
-    [evidenceGapItems]
+    [evidenceGapItems, issues]
   );
 
   const exemptionHead = {
