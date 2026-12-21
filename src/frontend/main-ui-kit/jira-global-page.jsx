@@ -914,6 +914,7 @@ const App = () => {
       { key: 'category', content: 'Category' },
       { key: 'state', content: 'Status' },
       { key: 'reason', content: 'Reason' },
+      { key: 'action', content: 'Recommended Action' },
       { key: 'issues', content: 'Related Issues' },
     ],
   };
@@ -923,12 +924,21 @@ const App = () => {
       evidenceGapItems.map((gap) => ({
         key: gap.code,
         cells: [
-          { key: 'category', content: <Text weight="bold">{gap.category}</Text> },
+          {
+            key: 'category',
+            content: (
+              <Stack space="space.050">
+                <Text weight="bold">{gap.category}</Text>
+                <Text>Source: {gap.evidenceSource}</Text>
+              </Stack>
+            ),
+          },
           {
             key: 'state',
             content: <Lozenge appearance={gap.stateAppearance}>{gap.state}</Lozenge>,
           },
           { key: 'reason', content: <Text>{gap.message}</Text> },
+          { key: 'action', content: <Text>{gap.recommendedAction}</Text> },
           {
             key: 'issues',
             content: gap.relatedIssueKeys.length > 0 ? (
@@ -945,6 +955,9 @@ const App = () => {
                     <Text key={`${gap.code}-${key}`}>{key}</Text>
                   );
                 })}
+                {gap.relatedIssueKeys.length > 8 && (
+                  <Text>+{gap.relatedIssueKeys.length - 8} more</Text>
+                )}
               </Inline>
             ) : (
               <Text>Release-level</Text>

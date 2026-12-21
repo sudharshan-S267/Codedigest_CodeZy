@@ -85,14 +85,49 @@ describe('evidence gaps, reliability, exemptions, and PR partitioning', () => {
       analysis
     );
     assert.equal(prGap.category, 'Code PR Coverage');
+    assert.equal(prGap.evidenceSource, 'Jira + GitHub');
     assert.equal(prGap.state, 'Missing');
+    assert.match(prGap.recommendedAction, /branch\/title/i);
     assert.deepEqual(prGap.relatedIssueKeys, ['CODE-12']);
 
     const signoffGap = describeEvidenceGap(
       { code: 'NON_CODE_SIGNOFF_MISSING', message: 'Missing sign-off.' },
       analysis
     );
+    assert.equal(signoffGap.evidenceSource, 'Jira');
+    assert.match(signoffGap.recommendedAction, /qa-passed/i);
     assert.deepEqual(signoffGap.relatedIssueKeys, ['CODE-99']);
+  });
+
+  it('distinguishes unavailable/rate-limited/unverified gaps and provides fallback guidance for unknown codes', () => {
+    const rateLimited = describeEvidenceGap(
+      { code: 'GITHUB_RATE_LIMITED', message: 'Rate limit reached.' },
+      { unknowns: [] }
+    );
+    assert.equal(rateLimited.state, 'Unavailable');
+    assert.equal(rateLimited.evidenceSource, 'GitHub API');
+    assert.match(rateLimited.recommendedAction, /GITHUB_TOKEN/i);
+
+    const bugExemptionGap = describeEvidenceGap(
+      { code: 'INSUFFICIENT_CODE_PR_COVERAGE', message: 'Coverage is 0%.' },
+      {
+        unknowns: [
+          {
+            ruleId: 'UNKNOWN_BUG_EXEMPTION_UNAPPROVED',
+            relatedItem: { type: 'jira_issue', key: 'CODE-77' },
+          },
+        ],
+      }
+    );
+    assert.match(bugExemptionGap.recommendedAction, /qa-approved/i);
+    assert.deepEqual(bugExemptionGap.relatedIssueKeys, ['CODE-77']);
+
+    const unknownGap = describeEvidenceGap({ code: 'FUTURE_GAP_CODE', message: '' }, null);
+    assert.equal(unknownGap.category, 'Release Evidence');
+    assert.equal(unknownGap.evidenceSource, 'Release');
+    assert.equal(unknownGap.state, 'Unverified');
+    assert.match(unknownGap.message, /incomplete or could not be verified/i);
+    assert.match(unknownGap.recommendedAction, /re-run analysis/i);
   });
 
   it('resolves related issue URLs from existing issues and falls back to null when missing or unknown', () => {

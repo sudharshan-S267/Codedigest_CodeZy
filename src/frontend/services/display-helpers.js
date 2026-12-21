@@ -200,79 +200,115 @@ export function formatVersionLabel(version) {
   return `${version.name} (${statusTag}${dateSuffix})`;
 }
 
-// Display-only catalog describing backend `evidenceGaps` codes.
+// Display-only catalog describing backend `evidenceGaps` codes with source & actionable guidance.
 const EVIDENCE_GAP_METADATA = {
   NO_RELEASE_ISSUES: {
     category: 'Jira Release',
+    evidenceSource: 'Jira',
     state: 'Missing',
     stateAppearance: 'default',
     unknownRuleIds: [],
+    recommendedAction:
+      'Assign Jira issues to this release version (fixVersion) before evaluating release readiness.',
   },
   GITHUB_UNAVAILABLE: {
     category: 'GitHub Integration',
-    state: 'Missing',
+    evidenceSource: 'Integrations',
+    state: 'Unavailable',
     stateAppearance: 'default',
     unknownRuleIds: ['UNKNOWN_GITHUB_UNAVAILABLE'],
+    recommendedAction:
+      'Map a GitHub repository in the Integrations tab (or mark non-code Jira issues with an explicit non-code label).',
   },
   GITHUB_RATE_LIMITED: {
     category: 'GitHub API Reliability',
-    state: 'Partial',
+    evidenceSource: 'GitHub API',
+    state: 'Unavailable',
     stateAppearance: 'moved',
     unknownRuleIds: [],
+    recommendedAction:
+      'GitHub rate limits prevented full verification (not a code failure). Wait for limits to reset or configure GITHUB_TOKEN, then re-analyze.',
   },
   GITHUB_PARTIAL_FAILURE: {
     category: 'GitHub API Reliability',
+    evidenceSource: 'GitHub API',
     state: 'Partial',
     stateAppearance: 'moved',
     unknownRuleIds: [],
+    recommendedAction:
+      'One or more GitHub API calls failed (not proof of failure). Re-run analysis once GitHub API availability stabilizes.',
   },
   GITHUB_PRS_TRUNCATED: {
     category: 'GitHub Scan Coverage',
+    evidenceSource: 'GitHub',
     state: 'Partial',
     stateAppearance: 'moved',
     unknownRuleIds: [],
+    recommendedAction:
+      'PR scan hit pagination caps; verify recent release PRs in GitHub directly or ensure active PRs include exact Jira keys.',
   },
   GITHUB_ENRICHMENT_TRUNCATED: {
     category: 'GitHub Enrichment',
+    evidenceSource: 'GitHub',
     state: 'Partial',
     stateAppearance: 'moved',
     unknownRuleIds: [],
+    recommendedAction:
+      'Review/CI enrichment hit per-release limits; inspect skipped PRs in GitHub directly to confirm checks and approvals.',
   },
   UNKNOWN_CI_STATUS: {
     category: 'CI Evidence',
+    evidenceSource: 'GitHub CI',
     state: 'Unverified',
     stateAppearance: 'default',
     unknownRuleIds: ['UNKNOWN_CI_STATUS'],
+    recommendedAction:
+      'Confirm GitHub Actions / CI checks ran on the verified PR head commit (or retry if a GitHub check-run API call failed).',
   },
   REVIEW_PARTIAL_ERROR: {
     category: 'Code Review',
-    state: 'Partial',
+    evidenceSource: 'GitHub Reviews',
+    state: 'Unavailable',
     stateAppearance: 'moved',
     unknownRuleIds: ['UNKNOWN_REVIEW_STATUS'],
+    recommendedAction:
+      'GitHub review status could not be loaded for one or more verified PRs; verify approvals in GitHub or re-run analysis.',
   },
   PROVISIONAL_PR_MATCHES: {
     category: 'PR Linking',
+    evidenceSource: 'GitHub',
     state: 'Unverified',
     stateAppearance: 'moved',
     unknownRuleIds: ['UNKNOWN_NO_LINKED_PR'],
+    recommendedAction:
+      'Review provisional (medium-strength) PRs in the Dev Evidence tab and include the exact uppercase Jira key in the PR title or branch.',
   },
   INSUFFICIENT_CODE_PR_COVERAGE: {
     category: 'Code PR Coverage',
+    evidenceSource: 'Jira + GitHub',
     state: 'Missing',
     stateAppearance: 'default',
     unknownRuleIds: ['UNKNOWN_NO_LINKED_PR', 'UNKNOWN_BUG_EXEMPTION_UNAPPROVED'],
+    recommendedAction:
+      'Link a PR with the exact Jira key in its branch/title, or add an explicit non-code label (Bugs also require an approval label).',
   },
   INSUFFICIENT_TEST_EVIDENCE: {
     category: 'Test / QA Evidence',
+    evidenceSource: 'Jira / CI',
     state: 'Missing',
     stateAppearance: 'default',
     unknownRuleIds: ['UNKNOWN_MISSING_TEST_EVIDENCE'],
+    recommendedAction:
+      'Ensure verified PRs report passing test CI checks (e.g. unit/e2e) or apply a QA sign-off label (such as "qa-passed") in Jira.',
   },
   NON_CODE_SIGNOFF_MISSING: {
     category: 'Non-Code Sign-Off',
+    evidenceSource: 'Jira',
     state: 'Missing',
     stateAppearance: 'default',
     unknownRuleIds: [],
+    recommendedAction:
+      'Add an explicit QA or stakeholder sign-off label (e.g. "qa-passed", "qa-approved", or "stakeholder-approved") to a completed issue.',
   },
 };
 
@@ -319,25 +355,41 @@ export function resolveIssueUrlByKey(issueKey, issues = []) {
 }
 
 /**
- * Enrich backend `evidenceGaps` with display-only category, state badge, and
- * matching Jira issue keys already present on backend `unknowns`.
+ * Enrich backend `evidenceGaps` with display-only category, source, state badge,
+ * matching Jira issue keys already present on backend `unknowns`, and next action.
  */
 export function describeEvidenceGap(gap, analysis) {
   const code = String(gap?.code || 'UNKNOWN_GAP');
   const meta = EVIDENCE_GAP_METADATA[code] || {
     category: 'Release Evidence',
+    evidenceSource: 'Release',
     state: 'Unverified',
     stateAppearance: 'default',
     unknownRuleIds: [],
+    recommendedAction:
+      'Review missing or unverified release evidence in Jira and connected integrations, then re-run analysis.',
   };
+
+  let recommendedAction = meta.recommendedAction;
+  if (
+    code === 'INSUFFICIENT_CODE_PR_COVERAGE' &&
+    Array.isArray(analysis?.unknowns) &&
+    analysis.unknowns.some((u) => u?.ruleId === 'UNKNOWN_BUG_EXEMPTION_UNAPPROVED')
+  ) {
+    recommendedAction =
+      'Link a verified fix PR for the unapproved Bug(s), or add an explicit approval label ("qa-approved", "stakeholder-approved", or "exemption-approved").';
+  }
+
   return {
     code,
     category: meta.category,
+    evidenceSource: meta.evidenceSource,
     state: meta.state,
     stateAppearance: meta.stateAppearance,
     message: typeof gap?.message === 'string' && gap.message.trim()
       ? gap.message.trim()
       : 'Required evidence is incomplete or could not be verified.',
+    recommendedAction,
     relatedIssueKeys: collectRelatedIssueKeysForGap(code, meta, analysis),
   };
 }
