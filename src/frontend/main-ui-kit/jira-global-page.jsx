@@ -8,7 +8,7 @@
  * - Zero raw HTML elements (<div>, <span>, <table>, <button>, etc.).
  * - Zero third-party UI libraries and zero deprecated `@forge/ui` imports.
  * - Zero fabricated Jira, GitHub, AI, or readiness metrics.
- * - Risk score (0–100) and Evidence confidence are always shown separately and
+ * - Readiness Score (0–100) and Evidence confidence are always shown separately and
  *   read verbatim from backend deterministic analysis responses.
  * - Semantic colors: green = Ready/verified/success, yellow/orange = Needs Attention/
  *   partial/provisional, red = At Risk/confirmed blocker/failure, neutral =
@@ -98,6 +98,7 @@ import {
   partitionPullRequestsForDisplay,
   resolveIssueUrlByKey,
   summarizeGithubReliability,
+  isCurrentAnalysisResponse,
 } from '../services/display-helpers.js';
 
 // Restrained enterprise styling using Atlassian Design Tokens (UI Kit xcss compliant)
@@ -599,7 +600,11 @@ const App = () => {
           siteUrl,
         });
 
-        if (!mountedRef.current || analysisRequestSeqRef.current !== seq) return;
+        if (!isCurrentAnalysisResponse({
+          mounted: mountedRef.current,
+          responseSeq: seq,
+          latestSeq: analysisRequestSeqRef.current,
+        })) return;
 
         if (backendRes?.ok && backendRes.analysis) {
           setBackendAvailable(true);
@@ -624,7 +629,11 @@ const App = () => {
 
         throw new Error(backendRes?.error || 'BACKEND_UNAVAILABLE');
       } catch (backendErr) {
-        if (!mountedRef.current || analysisRequestSeqRef.current !== seq) return;
+        if (!isCurrentAnalysisResponse({
+          mounted: mountedRef.current,
+          responseSeq: seq,
+          latestSeq: analysisRequestSeqRef.current,
+        })) return;
 
         if (backendErr.message && backendErr.message.includes('Permission denied')) {
           setAnalysisError(backendErr.message);
@@ -638,7 +647,11 @@ const App = () => {
             version.id,
             siteUrl
           );
-          if (!mountedRef.current || analysisRequestSeqRef.current !== seq) return;
+          if (!isCurrentAnalysisResponse({
+            mounted: mountedRef.current,
+            responseSeq: seq,
+            latestSeq: analysisRequestSeqRef.current,
+          })) return;
 
           const fallbackGithub = {
             status: GITHUB_STATUS.NOT_CONFIGURED,
@@ -668,7 +681,11 @@ const App = () => {
             'Running live Jira-only analysis. GitHub PR/CI checks, KVS settings, and Gemini summaries activate once the updated manifest is deployed and the tunnel is restarted.'
           );
         } catch (jiraErr) {
-          if (!mountedRef.current || analysisRequestSeqRef.current !== seq) return;
+          if (!isCurrentAnalysisResponse({
+            mounted: mountedRef.current,
+            responseSeq: seq,
+            latestSeq: analysisRequestSeqRef.current,
+          })) return;
           setAnalysisError(jiraErr.message || 'Unable to analyze this Jira release.');
         }
       } finally {
@@ -1656,33 +1673,41 @@ const App = () => {
                   ? 'Select a release to begin analysis'
                   : 'Choose a Jira project to begin'
               }
-              description="CodeZy analyzes real Jira issues, blocker links, and verified GitHub pull requests to report an explainable 0–100 risk score separately from evidence confidence."
+              description="CodeZy analyzes real Jira issues, blocker links, and verified GitHub pull requests to report an explainable 0–100 Readiness Score separately from evidence confidence."
             />
           </Box>
         ) : analysis ? (
           <Stack space="space.250">
-            {/* B. Release Readiness Overview — Risk Score vs Evidence Confidence */}
+            {/* B. Release Readiness Overview — Readiness Score vs Evidence Confidence */}
             <Stack space="space.150">
               <SectionMessage
                 appearance={getReadinessBannerAppearance(analysis.scoring.readinessLabel)}
-                title={`Readiness: ${analysis.scoring.readinessLabel} — Risk Score: ${
+                title={`Readiness: ${analysis.scoring.readinessLabel} — Readiness Score: ${
                   analysis.scoring.score === null ? 'N/A' : `${analysis.scoring.score}/100`
                 } — Evidence Status: ${getEvidenceStatusLabel(analysis.scoring.evidenceStatus)}`}
               >
-                <Text>{analysis.scoring.readinessReason}</Text>
+                <Stack space="space.075">
+                  <Text>{analysis.scoring.readinessReason}</Text>
+                  {(analysis.risks?.[0]?.recommendedAction || analysis.unknowns?.[0]?.recommendedAction) && (
+                    <Text>
+                      <Text weight="bold">Highest-priority action: </Text>
+                      {analysis.risks?.[0]?.recommendedAction || analysis.unknowns?.[0]?.recommendedAction}
+                    </Text>
+                  )}
+                </Stack>
               </SectionMessage>
 
               <Inline space="space.150" shouldWrap>
                 <Box xcss={kpiPrimaryCardStyle}>
                   <Stack space="space.075">
-                    <Text weight="bold">Risk Score</Text>
+                    <Text weight="bold">Readiness Score</Text>
                     <Heading size="large">
                       {analysis.scoring.score === null ? 'N/A' : `${analysis.scoring.score}/100`}
                     </Heading>
                     {analysis.scoring.score !== null && (
                       <ProgressBar
                         value={getProgressRatio(analysis.scoring.score)}
-                        ariaLabel={`Risk score ${analysis.scoring.score} out of 100`}
+                        ariaLabel={`Readiness score ${analysis.scoring.score} out of 100`}
                         appearance={
                           analysis.scoring.readinessLabel === READINESS_LABELS.READY
                             ? 'success'
@@ -1811,8 +1836,16 @@ const App = () => {
                           </Lozenge>
                         </Inline>
                         <Text>
-                          Risk score reflects observed problems. Readiness requires passing every evidence gate below.
+                          Readiness Score reflects observed problems. Readiness requires passing every evidence gate below.
                         </Text>
+                        <SectionMessage appearance="information" title="How overall evidence coverage is calculated">
+                          <Text>
+                            Overall coverage is the rounded average of three equal parts: Jira issue coverage (100% when issues exist),
+                            verified strong PR coverage (0% when GitHub is unavailable or no code PR is verified), and test/QA
+                            coverage. A release with Jira evidence but no verified PR or test evidence is therefore 33%
+                            (100 + 0 + 0 divided by 3), not 33 of 100 issues covered.
+                          </Text>
+                        </SectionMessage>
 
                         <Inline space="space.150" shouldWrap>
                           <Box xcss={completenessItemStyle}>
@@ -2292,7 +2325,7 @@ const App = () => {
                               </Lozenge>
                             </Inline>
                             <Text>
-                              Reported review or CI failures on provisional, weak, or closed-unmerged PRs. These did not penalize the risk score, but should be checked before ignoring them.
+                              Reported review or CI failures on provisional, weak, or closed-unmerged PRs. These did not penalize the Readiness Score, but should be checked before ignoring them.
                             </Text>
                             <DynamicTable
                               head={unverifiedFailureHead}
@@ -2402,7 +2435,7 @@ const App = () => {
                           <HelperMessage>
                             AI explains verified evidence only. The{' '}
                             {analysis.scoring.score === null ? 'N/A' : `${analysis.scoring.score}/100`}{' '}
-                            risk score, "{analysis.scoring.readinessLabel}" label, and "
+                            Readiness Score, "{analysis.scoring.readinessLabel}" label, and "
                             {getEvidenceStatusLabel(analysis.scoring.evidenceStatus)}" evidence status are always computed deterministically.
                           </HelperMessage>
                         </Stack>

@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { analyzeRelease } from '../src/core/risk-engine.js';
 import { buildDeterministicSummary, buildMarkdownReport } from '../src/core/report-builder.js';
-import { sanitizeGeminiResponse } from '../src/services/gemini-service.js';
+import { generateReleaseAiSummary, sanitizeGeminiResponse } from '../src/services/gemini-service.js';
 import { GITHUB_STATUS } from '../src/core/constants.js';
 
 const sampleAnalysis = analyzeRelease({
@@ -71,5 +71,50 @@ describe('gemini grounding guardrails and deterministic report builder', () => {
     assert.match(markdown, /At Risk/);
     assert.match(markdown, /CODE-1/);
     assert.match(markdown, /0 Score Penalty/);
+  });
+
+  it('handles Gemini success, not_configured fallback, and failure while preserving deterministic readiness', async () => {
+    const missingKey = await generateReleaseAiSummary(sampleAnalysis, [], { env: {} });
+    assert.equal(missingKey.status, 'not_configured');
+    assert.equal(missingKey.summary.generatedBy, 'deterministic');
+
+    const failedApi = await generateReleaseAiSummary(sampleAnalysis, [], {
+      env: { GEMINI_API_KEY: 'test-key-placeholder' },
+      fetchImpl: async () => ({ ok: false, status: 500 }),
+    });
+    assert.equal(failedApi.status, 'error');
+    assert.equal(failedApi.summary.generatedBy, 'deterministic');
+
+    const successApi = await generateReleaseAiSummary(sampleAnalysis, [{ key: 'CODE-1', linkedPrs: [] }], {
+      env: { GEMINI_API_KEY: 'test-key-placeholder' },
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              finishReason: 'STOP',
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      overallAssessment: 'Release v1.0.0 is At Risk (59/100) due to CODE-1.',
+                      mainBlockers: ['CODE-1 is an unresolved Highest priority bug.'],
+                      prioritizedActions: ['Resolve CODE-1 before releasing.'],
+                      missingEvidence: ['GitHub repository is not connected.'],
+                      managementSummary: 'Hold v1.0.0 until CODE-1 is resolved.',
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      }),
+    });
+    assert.equal(successApi.status, 'ok');
+    assert.equal(successApi.summary.generatedBy, 'gemini');
+    assert.equal(successApi.summary.readinessScore, 59);
+    assert.equal(successApi.summary.readinessLabel, 'At Risk');
   });
 });

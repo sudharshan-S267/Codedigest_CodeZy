@@ -1033,7 +1033,7 @@ export function analyzeRelease({
     evidenceCoverage = Math.round((jiraPart + githubPart + testCoverage) / 3);
   }
 
-  // Build structured Evidence Completeness Gate reasons (separate from Risk Score)
+  // Build structured Evidence Completeness Gate reasons (separate from Readiness Score)
   const evidenceGaps = [];
   if (safeIssues.length === 0) {
     evidenceGaps.push({
@@ -1281,6 +1281,35 @@ export function buildIssuePanelAnalysis({ issue, releaseAnalyses = [], github = 
     };
   });
 
+  const issueActions = [];
+  const seenIssueActions = new Set();
+  const addIssueAction = (action) => {
+    const cleanAction = typeof action === 'string' ? action.trim() : '';
+    if (!cleanAction || seenIssueActions.has(cleanAction)) return;
+    seenIssueActions.add(cleanAction);
+    issueActions.push(cleanAction);
+  };
+
+  for (const risk of singleAssessment.risks) {
+    if (risk?.relatedItem?.type === 'jira_issue' && risk.relatedItem.key === issue.key) {
+      addIssueAction(risk.recommendedAction);
+    } else if (risk?.relatedItem?.type === 'release') {
+      addIssueAction(risk.recommendedAction);
+    }
+  }
+
+  for (const unknown of singleAssessment.unknowns) {
+    if (unknown?.relatedItem?.type === 'jira_issue' && unknown.relatedItem.key === issue.key) {
+      addIssueAction(unknown.recommendedAction);
+    }
+  }
+
+  if (!issue.isResolved && issueActions.length === 0) {
+    addIssueAction(
+      'Verify the issue status and required Jira evidence; no release-critical risk or issue-specific missing evidence was detected.'
+    );
+  }
+
   return {
     issue,
     isTrackedInRelease: memberships.length > 0,
@@ -1289,7 +1318,7 @@ export function buildIssuePanelAnalysis({ issue, releaseAnalyses = [], github = 
     githubStatus: singleAssessment.devActivity,
     risks: singleAssessment.risks,
     unknowns: singleAssessment.unknowns,
-    recommendations: singleAssessment.risks.map((r) => r.recommendedAction).slice(0, 5),
+    recommendations: issueActions.slice(0, 5),
     analyzedAt: singleAssessment.analyzedAt,
   };
 }

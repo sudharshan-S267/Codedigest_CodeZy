@@ -121,7 +121,7 @@ export function buildMarkdownReport(analysis, aiSummary = null, trustedOrigin = 
     `- **Release / Version:** ${version ? `${sanitizeMarkdownInline(version.name)} (${sanitizeMarkdownInline(version.status)})` : 'Unknown'}`,
     `- **Target Release Date:** ${version?.releaseDate || 'Not set'}`,
     `- **Analyzed At:** ${analyzedAt}`,
-    `- **Readiness Verdict:** **${scoring.readinessLabel}** (Risk Score: **${scoreText}**, Evidence Status: **${scoring.evidenceStatus || 'insufficient'}**, Coverage: **${scoring.evidenceCoverage}%**)`,
+    `- **Readiness Verdict:** **${scoring.readinessLabel}** (Readiness Score: **${scoreText}**, Evidence Status: **${scoring.evidenceStatus || 'insufficient'}**, Coverage: **${scoring.evidenceCoverage}%**)`,
     `- **Summary Source:** ${aiSummary?.status === 'ok' ? `Google Gemini (${aiSummary.model}) — score computed deterministically` : 'Deterministic risk engine (no AI call)'}`,
     '',
     `## Overall Assessment`,

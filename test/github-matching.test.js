@@ -28,6 +28,19 @@ describe('github-matching and config validation', () => {
     assert.deepEqual(extractIssueKeysFromText('Fix CODE-100', 'CODE'), ['CODE-100']);
   });
 
+  it('matches KAN-1 without matching KAN-10 through title, body, or branch', () => {
+    const prs = [
+      { number: 301, title: 'KAN-1 title fix', headRef: 'main', body: '', state: 'open' },
+      { number: 302, title: 'Refactor', headRef: 'feat/KAN-1-auth', body: '', state: 'open' },
+      { number: 303, title: 'Refactor', headRef: 'main', body: 'Fixes KAN-1', state: 'open' },
+      { number: 304, title: 'KAN-10 release fix', headRef: 'feat/KAN-10', body: 'Fixes KAN-10', state: 'open' },
+    ];
+
+    const result = matchPullRequestsToIssues(prs, ['KAN-1'], 'KAN');
+    assert.deepEqual(result.matchedPrs.map((pr) => pr.number).sort((a, b) => a - b), [301, 302, 303]);
+    assert.equal(result.matchedByIssue['KAN-10'], undefined);
+  });
+
   it('matches PRs strictly to target release issues and records matchSource', () => {
     const prs = [
       { number: 1, title: 'General refactor', headRef: 'feat/CODE-12-ui', body: '', commitMessages: [] },

@@ -224,6 +224,28 @@ describe('deterministic risk-engine', () => {
     assert.ok(panel.recommendations.length > 0);
   });
 
+  it('includes issue-specific missing-evidence actions once and prevents duplicate recommendations', () => {
+    const issue = makeIssue({
+      key: 'CODE-8',
+      priority: 'Medium',
+      isResolved: false,
+      status: 'In Progress',
+      statusCategory: 'indeterminate',
+      assignee: 'Alex',
+    });
+    const panel = buildIssuePanelAnalysis({
+      issue,
+      releaseAnalyses: [],
+      github: makeGithub({ pullRequests: [], matchedByIssue: {}, totalRepoPrsScanned: 10 }),
+    });
+
+    assert.ok(panel.recommendations.some((action) => /include "CODE-8"/i.test(action)));
+    assert.equal(
+      panel.recommendations.filter((action) => /include "CODE-8"/i.test(action)).length,
+      1
+    );
+  });
+
   it('retains existing scoring behavior for STRONG open/merged matches', () => {
     const strongOpenPr = {
       number: 41,

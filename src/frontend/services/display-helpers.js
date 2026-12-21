@@ -336,6 +336,17 @@ function collectRelatedIssueKeysForGap(gapCode, meta, analysis) {
 }
 
 /**
+ * Prevent an older asynchronous analysis response from replacing a newer
+ * selection or overwriting results after the panel has unmounted.
+ */
+export function isCurrentAnalysisResponse({ mounted, responseSeq, latestSeq }) {
+  return Boolean(mounted) &&
+    Number.isInteger(responseSeq) &&
+    Number.isInteger(latestSeq) &&
+    responseSeq === latestSeq;
+}
+
+/**
  * Resolve an issue key to its already-normalized Jira URL from the dashboard's
  * existing `issues` array. Never constructs or guesses URLs when absent.
  */

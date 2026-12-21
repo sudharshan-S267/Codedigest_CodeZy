@@ -21,6 +21,7 @@ import {
   getReadinessAppearance,
   getReadinessBannerAppearance,
   getReviewLabel,
+  isCurrentAnalysisResponse,
   partitionPullRequestsForDisplay,
   resolveIssueUrlByKey,
   summarizeGithubReliability,
@@ -28,6 +29,12 @@ import {
 import { EVIDENCE_STATUS, GITHUB_STATUS, READINESS_LABELS } from '../src/core/constants.js';
 
 describe('frontend display-helpers semantic honesty', () => {
+  it('rejects stale or unmounted analysis responses', () => {
+    assert.equal(isCurrentAnalysisResponse({ mounted: true, responseSeq: 4, latestSeq: 4 }), true);
+    assert.equal(isCurrentAnalysisResponse({ mounted: true, responseSeq: 3, latestSeq: 4 }), false);
+    assert.equal(isCurrentAnalysisResponse({ mounted: false, responseSeq: 4, latestSeq: 4 }), false);
+  });
+
   it('never uses green (success) for incomplete, unknown, provisional, or weak states', () => {
     assert.equal(getReadinessAppearance(READINESS_LABELS.READY), 'success');
     assert.equal(getReadinessAppearance(READINESS_LABELS.NEEDS_ATTENTION), 'moved');

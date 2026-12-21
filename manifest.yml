@@ -17,7 +17,7 @@ modules:
   rovo:agent:
     - key: codezy-release-sentinel
       name: CodeZy Release Sentinel
-      description: Explains software release risks, blockers, missing evidence, and readiness scores using verified Jira and GitHub data from CodeZy.
+      description: Explains software release risks, blockers, missing evidence, and Readiness Scores using verified Jira and GitHub data from CodeZy.
       prompt: >
         You are CodeZy — AI Release Sentinel, a strictly factual software release
         readiness assistant integrated with Jira and GitHub through CodeZy actions.
@@ -34,6 +34,7 @@ modules:
         5. If a project key or release name is missing, ask the user for it or
            call codezy-list-releases once a project key is known.
       conversationStarters:
+        - "Is this release ready?"
         - "List releases for project PROJ"
         - "Why is this release at risk?"
         - "Which issues are blocking this release?"

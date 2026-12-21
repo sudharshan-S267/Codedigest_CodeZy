@@ -13,8 +13,8 @@ Software teams often ship releases without a complete picture of unresolved Jira
 
 ## 2. Core Features
 
-1. **Separated Risk Score vs. Evidence Confidence (Phase 4E)**
-   - **Risk Score (`0–100`)** measures observed delivery risks (critical blockers cap the score at `59` / `At Risk`).
+1. **Separated Readiness Score vs. Evidence Confidence (Phase 4E)**
+   - **Readiness Score (`0–100`)** measures observed delivery readiness risks (critical blockers cap the score at `59` / `At Risk`).
    - **Readiness Label (`Ready` / `Needs Attention` / `At Risk` / `Insufficient Evidence`)** and **Evidence Status (`Complete` / `Partial` / `Insufficient`)** prevent false green releases: a release with `100/100` score and missing PR/CI evidence never receives `Ready`.
 2. **Evidence-Aware GitHub Matching (M-4 & M-5)**
    - Classifies PR-to-Jira links as **Strong**, **Medium** (provisional), or **Weak** (fork/negated/body-only), and excludes closed-unmerged PRs from active risk penalties and coverage.
@@ -45,7 +45,7 @@ Software teams often ship releases without a complete picture of unresolved Jira
 
 ## 4. Live Demo Walkthrough (7-Part Flow)
 
-1. **Open CodeZy Global Page in Jira Cloud (`KAN` / `CodeZy Demo v1.0`):** Show the compact status header (`Jira: Connected`, `GitHub: Public mode`, `Gemini AI: Fallback only`) and the separated KPIs (`94/100` Risk Score, `Needs Attention`, `Insufficient` Evidence Status at `33%`).
+1. **Open CodeZy Global Page in Jira Cloud (`KAN` / `CodeZy Demo v1.0`):** Show the compact status header (`Jira: Connected`, `GitHub: Public mode`, `Gemini AI: Fallback only`) and the separated KPIs (`94/100` Readiness Score, `Needs Attention`, `Insufficient` Evidence Status at `33%`).
 2. **Inspect Evidence Gaps & Clickable Links:** Walk through the 5-column Evidence Gaps table (`Category`, `Status`, `Reason`, `Recommended Action`, `Related Issues`) and click `KAN-6` / `KAN-5` to jump directly to Jira.
 3. **Explore Risks, Issues & 5-Tier Dev Evidence Tabs:** Show how confirmed vs. potential risks, unresolved issues, and Strong/Medium/Weak/Closed-Unmerged PR tiers are kept strictly separate.
 4. **Open Full Markdown Report Modal:** Click `Generate Report` to inspect the deterministic Markdown report with scoring breakdown, evidence gate codes, and trusted Jira links.
@@ -57,7 +57,7 @@ Software teams often ship releases without a complete picture of unresolved Jira
 
 ## 5. Verification & Known Limitations
 
-- **Automated Tests:** `100 passed, 0 failed` across 21 suites (`npm test`), including unit, security, UI Kit static compliance, and mocked E2E integration suites.
+- **Automated Tests:** `108 passed, 0 failed` across 22 suites (`npm test`), including unit, security, UI Kit static compliance, Rovo action handler tests, and mocked E2E integration suites.
 - **Forge Lint:** `No issues found.` (`forge lint` exit `0` on `v3.2.0`).
 - **Live Jira Cloud QA (`sudharshan16.atlassian.net`):** Verified Global Page, Evidence Gaps table, Markdown Report modal, AI Summary fallback, Integrations tab, and `KAN-6` Issue Panel (`0` CodeZy/Forge bridge errors).
 - **Pending Live Runtime Credentials:** Live authenticated private-repo GitHub (`GITHUB_TOKEN` + `GITHUB_ALLOWED_OWNERS`), live Google Gemini (`GEMINI_API_KEY`), and live Rovo Agent chat on a Rovo-enabled site have not yet been exercised in a live tenant.
